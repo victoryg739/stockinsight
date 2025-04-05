@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
-    const url = `https://valuation-yfinance.vercel.app/stock_info/^TNX`;
+    const url = `https://valuation-yfinance.vercel.app/stock_info/tnx`;
 
     try {
         const response = await fetch(url);
