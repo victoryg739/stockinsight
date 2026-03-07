@@ -10,14 +10,15 @@ export async function GET(req: NextRequest) {
     }
 
     try {
-        const betaUsData = await prisma.beta_us.findUnique({
+        const data = await prisma.xl_industry_averages_us.findUnique({
             where: { industry: industry },
         });
 
-        if (!betaUsData) {
+        if (!data) {
             return NextResponse.json({ error: 'No data found for the provided industry' }, { status: 404 });
         }
-        return NextResponse.json(betaUsData);
+        // Return under the old key name so the frontend needs no changes
+        return NextResponse.json({ avg_unlevered_beta: data.unlevered_beta });
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch data' }, { status: 500 });
     }
