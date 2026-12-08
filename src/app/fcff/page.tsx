@@ -25,7 +25,7 @@ import * as queryFn from "../utils/queryAPIFunctions";
 
 import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
-import { RiArrowDropDownLine, RiArrowDropUpLine } from "react-icons/ri";
+import { RiArrowDropDownLine, RiArrowDropUpLine, RiErrorWarningLine } from "react-icons/ri";
 import { useRouter, useSearchParams } from "next/navigation";
 import StockInfo from "../components/StockInfo";
 import MonteCarloPopoutPage from "../components/PopoutPage/MonteCarloPopoutPage";
@@ -579,6 +579,15 @@ function FCFFPageContent() {
   const sCapY1 = getInputValue("salesToCapYr1", "inputs");
   const sCapY2to5 = getInputValue("salesToCapYr2to5", "inputs");
   const sCapY6to10 = getInputValue("salesToCapYr6to10", "inputs");
+
+  // Yahoo omits "Total Debt" for debt-free companies (e.g. ANET, MNST, ISRG), so the
+  // sales-to-capital auto-fill above never runs. calcReinvestment then throws and the
+  // valuation falls back to zero reinvestment, which overstates value: warn the user.
+  const showDebtFreeSalesToCapWarning =
+    Number(getInputValue("baseRevenue", "fetchedInputs")) > 0 &&
+    Number(getInputValue("totalEquity", "fetchedInputs")) !== 0 &&
+    !Number(getInputValue("totalDebt", "fetchedInputs")) &&
+    [sCapY1, sCapY2to5, sCapY6to10].some((v) => !Number(v));
   const effectiveTaxRate = getInputValue("effectiveTaxRate", "fetchedInputs");
   const marginalTaxRate = getInputValue("marginalTaxRate", "fetchedInputs");
 
@@ -869,6 +878,24 @@ function FCFFPageContent() {
                     />
                   ))}
               </div>
+              {showDebtFreeSalesToCapWarning && (
+                <div
+                  role="alert"
+                  data-testid="debt-free-sales-to-cap-warning"
+                  className="flex items-start gap-3 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-xl text-amber-800 dark:text-amber-300 text-sm"
+                >
+                  <RiErrorWarningLine className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">Sales to capital is missing, so reinvestment is set to zero</p>
+                    <p className="mt-1">
+                      Yahoo reports no total debt for this company, so sales to capital couldn&apos;t be filled in
+                      automatically. Until you enter all three values below, the valuation assumes the company
+                      reinvests nothing to grow, which overstates its value. For a starting point, see the industry
+                      range in Market Insight → Sales to Capital.
+                    </p>
+                  </div>
+                </div>
+              )}
               {/* Sales to Capital */}
               <div className="grid lg:grid-cols-3 grid-cols-2 place-items-center gap-y-10">
                 {inputs
