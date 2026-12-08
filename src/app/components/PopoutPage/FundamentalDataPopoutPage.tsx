@@ -319,10 +319,10 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
         const netDebt =
           balanceValues["Net Debt"] || balanceValues["Total Debt"] - balanceValues["Cash And Cash Equivalents"];
         const ebitda = incomeValues["EBITDA"];
-        const netDebtToEBITDA = ebitda !== 0 ? netDebt / ebitda : null;
+        const netDebtToEBITDA = ebitda ? netDebt / ebitda : null;
 
-        // Calculate Return on Invested Capital (ROIC)
-        const operatingIncome = incomeValues["Operating Income"] ?? incomeValues["EBIT"];
+        // Calculate Return on Invested Capital (ROIC) — GAAP operating income, same as the DCF
+        const operatingIncome = queryFn.getOperatingIncome(incomeValues);
         const taxProvision = incomeValues["Tax Provision"];
         const pretaxIncome = incomeValues["Pretax Income"];
         const taxRate = pretaxIncome !== 0 ? taxProvision / pretaxIncome : 0;
@@ -528,7 +528,7 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
         const previousData = i > 0 ? ascendingData[i - 1] : null;
 
         // Revenue Growth Rate
-        if (previousData && currentData.values["Total Revenue"] && previousData.values["Total Revenue"]) {
+        if (previousData && currentData.values["Total Revenue"] != null && previousData.values["Total Revenue"] > 0) {
           const currentRevenue = currentData.values["Total Revenue"];
           const previousRevenue = previousData.values["Total Revenue"];
           const growthRate = ((currentRevenue - previousRevenue) / previousRevenue) * 100;
@@ -537,15 +537,23 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
           currentData.values["Revenue Growth Rate"] = null;
         }
 
-        // Fall back to EBIT where Operating Income is not reported (e.g. insurers)
+        // Show the GAAP figure from the filing: Yahoo's "Operating Income" excludes
+        // items it calls irregular (CELH FY2025: 468.5M vs 10-K 141.1M).
+        // Fall back to EBIT where neither is reported (e.g. insurers).
         for (const d of [currentData, previousData]) {
-          if (d && d.values["Operating Income"] == null && d.values["EBIT"] != null) {
+          if (!d) continue;
+          const asReported = d.values["Total Operating Income As Reported"];
+          if (asReported != null) {
+            d.values["Operating Income"] = asReported;
+          } else if (d.values["Operating Income"] == null && d.values["EBIT"] != null) {
             d.values["Operating Income"] = d.values["EBIT"];
           }
         }
 
         // Operating Income Growth Rate
-        if (previousData && currentData.values["Operating Income"] && previousData.values["Operating Income"]) {
+        // A growth rate off a negative (loss-making) base is meaningless, e.g. -157.8M -> +266.4M
+        // would read as -268.8%, so only compute it when the prior year was profitable
+        if (previousData && currentData.values["Operating Income"] != null && previousData.values["Operating Income"] > 0) {
           const currentOperatingIncome = currentData.values["Operating Income"];
           const previousOperatingIncome = previousData.values["Operating Income"];
           const growthRate = ((currentOperatingIncome - previousOperatingIncome) / previousOperatingIncome) * 100;

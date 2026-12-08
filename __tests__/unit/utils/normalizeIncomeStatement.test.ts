@@ -4,6 +4,8 @@ import {
     normalizeIncomeRows,
     normalizeIncomeTtm,
     ttmInterestFromQuarters,
+    normalizeBalanceValues,
+    normalizeBalanceRows,
 } from '@/app/utils/normalizeIncomeStatement';
 
 describe('normalizeIncomeValues', () => {
@@ -68,5 +70,30 @@ describe('getOperatingIncome', () => {
         expect(getOperatingIncome({ 'Operating Income': 581.9, 'Total Operating Income As Reported': 412.4, EBIT: 440.1 })).toBe(412.4);
         expect(getOperatingIncome({ 'Operating Income': 100, EBIT: 90 })).toBe(100);
         expect(getOperatingIncome({ EBIT: 90 })).toBe(90);
+    });
+});
+
+describe('EBITDA fill', () => {
+    it('rebuilds EBITDA as EBIT + D&A when Yahoo omits it', () => {
+        expect(normalizeIncomeValues({ EBIT: 100, 'Reconciled Depreciation': 20 })['EBITDA']).toBe(120);
+    });
+    it('keeps a reported EBITDA and leaves it missing without inputs', () => {
+        expect(normalizeIncomeValues({ EBITDA: 99, EBIT: 100, 'Reconciled Depreciation': 20 })['EBITDA']).toBe(99);
+        expect(normalizeIncomeValues({ EBIT: 100 })['EBITDA']).toBeUndefined();
+    });
+});
+
+describe('normalizeBalanceValues', () => {
+    it('fills total liabilities from current + non-current (NVDA FY26 10-K: 49,510M)', () => {
+        const v = normalizeBalanceValues({ 'Current Liabilities': 32_163, 'Total Non Current Liabilities Net Minority Interest': 17_347 });
+        expect(v['Total Liabilities Net Minority Interest']).toBe(49_510);
+    });
+    it('keeps a reported total and does not guess from partial data', () => {
+        expect(normalizeBalanceValues({ 'Total Liabilities Net Minority Interest': 5, 'Current Liabilities': 1, 'Total Non Current Liabilities Net Minority Interest': 1 })['Total Liabilities Net Minority Interest']).toBe(5);
+        expect(normalizeBalanceValues({ 'Current Liabilities': 1 })['Total Liabilities Net Minority Interest']).toBeUndefined();
+    });
+    it('maps [{date, values}] rows', () => {
+        const rows = normalizeBalanceRows([{ date: '2026-01-31', values: { 'Current Liabilities': 1, 'Total Non Current Liabilities Net Minority Interest': 2 } }]) as any[];
+        expect(rows[0].values['Total Liabilities Net Minority Interest']).toBe(3);
     });
 });

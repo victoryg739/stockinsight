@@ -15,7 +15,33 @@ export function normalizeIncomeValues(values: Values): Values {
     if (out["Interest Expense"] == null && out["Interest Expense Non Operating"] != null) {
         out["Interest Expense"] = out["Interest Expense Non Operating"];
     }
+    // "EBITDA" was dropped too; rebuild it the way Yahoo defined it (EBIT + D&A)
+    if (out["EBITDA"] == null && out["EBIT"] != null && out["Reconciled Depreciation"] != null) {
+        out["EBITDA"] = (out["EBIT"] as number) + (out["Reconciled Depreciation"] as number);
+    }
     return out;
+}
+
+/**
+ * Yahoo also dropped "Total Liabilities Net Minority Interest" for some tickers
+ * (e.g. NVDA, every year). Current + non-current liabilities equals it exactly
+ * wherever both are reported, and matches the 10-K "Total liabilities".
+ */
+export function normalizeBalanceValues(values: Values): Values {
+    if (!values || typeof values !== "object") return values;
+    const out = { ...values };
+    const cl = out["Current Liabilities"];
+    const ncl = out["Total Non Current Liabilities Net Minority Interest"];
+    if (out["Total Liabilities Net Minority Interest"] == null && cl != null && ncl != null) {
+        out["Total Liabilities Net Minority Interest"] = cl + ncl;
+    }
+    return out;
+}
+
+/** Annual / quarterly balance sheet shape: [{ date, values }] */
+export function normalizeBalanceRows(rows: unknown): unknown {
+    if (!Array.isArray(rows)) return rows;
+    return rows.map((r: Row) => (r && r.values ? { ...r, values: normalizeBalanceValues(r.values) } : r));
 }
 
 /** Annual / quarterly shape: [{ date, values }] */

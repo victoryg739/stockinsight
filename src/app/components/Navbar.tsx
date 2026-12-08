@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { BiSolidBinoculars } from "react-icons/bi";
 import { IoIosHome, IoIosCalculator, IoMdHelp, IoMdSettings } from "react-icons/io";
 import { MdNotifications } from "react-icons/md";
+import { DEV_BYPASS_PROVIDER_ID } from "@/lib/devAuthBypass";
 
 const Navbar = () => {
   const [isNavOpen, setNavOpen] = useState(false);
@@ -35,13 +36,25 @@ const Navbar = () => {
               Logout
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => signIn("google")}
-              className="text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-3 md:px-5 py-2 text-center transition-colors"
-            >
-              Login
-            </button>
+            <>
+              {/* Only rendered under `npm run dev:bypass`; the server re-checks env + localhost */}
+              {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === "true" && (
+                <button
+                  type="button"
+                  onClick={() => signIn(DEV_BYPASS_PROVIDER_ID, { callbackUrl: window.location.href })}
+                  className="text-white bg-amber-600 hover:bg-amber-700 focus:ring-2 focus:outline-none focus:ring-amber-300 font-medium rounded-lg text-sm px-3 md:px-5 py-2 text-center transition-colors"
+                >
+                  Dev login
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => signIn("google")}
+                className="text-white bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:outline-none focus:ring-blue-300 font-medium rounded-lg text-sm px-3 md:px-5 py-2 text-center transition-colors"
+              >
+                Login
+              </button>
+            </>
           )}
 
           <button
