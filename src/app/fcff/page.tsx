@@ -356,7 +356,11 @@ function FCFFPageContent() {
       setSymbol(saved.symbol);
       setSearchedSymbol(saved.symbol);
       setInputs(saved.inputs);
-      setFetchedInputs(saved.fetchedInputs);
+      // Sessions saved before a field existed (e.g. preferredStock) get its default appended
+      setFetchedInputs([
+        ...saved.fetchedInputs,
+        ...States.FETCHED_INPUT_FIELDS.filter((f) => !saved.fetchedInputs.some((s: any) => s.id === f.id)),
+      ]);
       setStockInfo(saved.stockInfo);
       setCountryOptions(saved.countryOptions);
       setIndustryOptions(saved.industryOptions);
@@ -422,6 +426,7 @@ function FCFFPageContent() {
       handleInputChange("totalDebt", 10_000_000, "fetchedInputs");
       handleInputChange("cash", 10_000_000, "fetchedInputs");
       handleInputChange("minorityInterest", 0, "fetchedInputs");
+      handleInputChange("preferredStock", 0, "fetchedInputs");
       handleInputChange("interestExpense", 10_000_000, "fetchedInputs");
       handleInputChange("effectiveTaxRate", 17.5, "fetchedInputs");
       handleInputChange("marginalTaxRate", 25, "fetchedInputs");
@@ -672,10 +677,10 @@ function FCFFPageContent() {
   const equityValue = FinCalc.calcEquityValue(
     enterpriseValue,
     getInputValue("totalDebt", "fetchedInputs"),
-    0,
-    // getFetchedInputValue("minorityInterest"),
+    getInputValue("minorityInterest", "fetchedInputs"),
     getInputValue("cash", "fetchedInputs"),
     0,
+    getInputValue("preferredStock", "fetchedInputs"),
   );
 
   const equityValueCommonStock = FinCalc.calcEquityValueCommonStock(equityValue, 0);

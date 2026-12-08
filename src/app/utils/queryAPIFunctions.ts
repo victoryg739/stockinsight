@@ -44,9 +44,12 @@ export const fetchEquityRiskPremium = async (
 //However yahoo finance EBIT is calculated differently from Operating Income 
 //We use yahoo finance Operating Income but call it EBIT for simplicity/shorten form
 //Operating Income  = Revenue - COGS/COR - Operating Expenses 
-// Insurers/some filers have no "Operating Income" in yfinance; fall back to "EBIT".
-const getOperatingIncome = (is: Record<string, any>): number =>
-    Number(is["Operating Income"] ?? is["EBIT"]);
+// Yahoo's "Operating Income" excludes items it deems irregular (restructuring,
+// impairments...), so it can differ wildly from the filing (CELH TTM: 581.9M vs
+// GAAP 412.4M). "Total Operating Income As Reported" matches the 10-K/10-Q, so
+// prefer it. Insurers/some filers have neither; fall back to "EBIT".
+export const getOperatingIncome = (is: Record<string, any>): number =>
+    Number(is["Total Operating Income As Reported"] ?? is["Operating Income"] ?? is["EBIT"]);
 
 export const fetchIncomeStatement = async (symbol: string,
     handleInputChange: (id: string, newValue: any, type: "inputs" | "fetchedInputs") => void
@@ -67,7 +70,8 @@ export const fetchIncomeStatement = async (symbol: string,
         }
         handleInputChange("baseRevenue", incomeStatement["Total Revenue"], "fetchedInputs");
         handleInputChange("baseEbitMargin", baseEbitMargin, "fetchedInputs");
-        handleInputChange("interestExpense", incomeStatement["Interest Expense"], "fetchedInputs");
+        // Some filers (e.g. AAPL since FY2024) no longer report interest expense at all
+        handleInputChange("interestExpense", incomeStatement["Interest Expense"] ?? 0, "fetchedInputs");
         handleInputChange("effectiveTaxRate", effectiveTaxRate, "fetchedInputs");
 
         return true
@@ -94,6 +98,8 @@ export const fetchBalanceSheetQuarterly = async (
         handleInputChange("totalDebt", latestQtr["Total Debt"], "fetchedInputs");
         // Balance-sheet (book) minority interest, not the P&L share of minority income
         handleInputChange("minorityInterest", latestQtr["Minority Interest"] ?? 0, "fetchedInputs");
+        // Carrying value incl. mezzanine preferred (CELH: Series A + B = 1,760.0M per 10-Q)
+        handleInputChange("preferredStock", latestQtr["Preferred Stock Equity"] ?? latestQtr["Preferred Stock"] ?? 0, "fetchedInputs");
     } catch (error) {
         console.error('Error fetching balance sheet quarterly:', error);
         throw error;
@@ -408,7 +414,8 @@ export const fetchYahooHistoricalRev = async (symbol: string) => {
         const { data } = await axios.get(`/api/annual/income-statement?symbol=${symbol}`);
 
         // Yahoo data is already sorted by date descending, so we need to reverse it
-        const revenue = data.map((item: any) => {
+        // Yahoo returns an empty placeholder for the oldest year; skip it instead of charting $0 revenue
+        const revenue = data.filter((item: any) => item.values?.["Total Revenue"] != null).map((item: any) => {
             const date = item.date;
             const [year, month] = date.split("-");
             const yearMonth = `${year}-${month}`;

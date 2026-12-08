@@ -221,8 +221,10 @@ export function calcEnterpriseValue(terminalValue: number, sumOfPVFcff10Yrs: num
     return terminalValue + sumOfPVFcff10Yrs;
 }
 
-export function calcEquityValue(enterpriseValue: number, debt: number, minorityInterest: number, cash: number, nonOperatingAssets: number): number {
-    return enterpriseValue - debt - minorityInterest + cash + nonOperatingAssets;
+// Preferred stock is a claim senior to common equity, so it is deducted like debt
+// (Damodaran: value of equity = firm value - debt - minority interest - preferred).
+export function calcEquityValue(enterpriseValue: number, debt: number, minorityInterest: number, cash: number, nonOperatingAssets: number, preferredStock: number = 0): number {
+    return enterpriseValue - debt - minorityInterest - preferredStock + cash + nonOperatingAssets;
 }
 
 export function calcEquityValueCommonStock(equityValue: number, valueOfOptions: number): number {

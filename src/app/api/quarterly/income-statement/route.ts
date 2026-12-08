@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { normalizeIncomeRows } from '@/app/utils/normalizeIncomeStatement';
 
 
 
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: 'No data found' }, { status: 404 });
         }
 
-        return NextResponse.json(data);
+        return NextResponse.json(normalizeIncomeRows(data));
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch data' }, { status: 500 });
     }

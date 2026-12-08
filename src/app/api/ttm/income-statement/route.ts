@@ -1,18 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { normalizeIncomeTtm, ttmInterestFromQuarters } from '@/app/utils/normalizeIncomeStatement';
 
-
+const YF_BASE = 'https://valuation-yfinance.vercel.app';
 
 export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const symbol = searchParams.get('symbol');
-    const url = `https://valuation-yfinance.vercel.app/ttm_income_statement/${symbol}`;
+    const url = `${YF_BASE}/ttm_income_statement/${symbol}`;
 
     try {
         const response = await fetch(url, { cache: 'no-store' });
-        const data = await response.json();
+        const raw = await response.json();
 
-        if (!data || Object.keys(data).length === 0) {
+        if (!raw || Object.keys(raw).length === 0) {
             return NextResponse.json({ error: 'No data found' }, { status: 404 });
+        }
+
+        const data = normalizeIncomeTtm(raw) as Record<string, Record<string, number | null>>;
+
+        // Yahoo's TTM statement sometimes lacks Interest Expense even though the
+        // quarterlies have it (e.g. NVDA): rebuild it from the last 4 quarters.
+        const latestKey = Object.keys(data)[0];
+        if (latestKey && data[latestKey]["Interest Expense"] == null) {
+            try {
+                const q = await fetch(`${YF_BASE}/quarterly_income_statement/${symbol}`, { cache: 'no-store' });
+                const ttmInterest = q.ok ? ttmInterestFromQuarters(await q.json()) : null;
+                if (ttmInterest != null) data[latestKey]["Interest Expense"] = ttmInterest;
+            } catch {
+                // leave it missing; the client defaults to 0
+            }
         }
 
         return NextResponse.json(data);

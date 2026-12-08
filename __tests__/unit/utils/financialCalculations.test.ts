@@ -608,6 +608,15 @@ describe('Financial Calculations', () => {
     it('can return negative equity (distressed company)', () => {
       expect(calcEquityValue(1000, 5000, 0, 100, 0)).toBeLessThan(0);
     });
+
+    it('deducts preferred stock dollar-for-dollar', () => {
+      // 10000 - 2000 - 100 - 1760 + 500 + 0 = 6640
+      expect(calcEquityValue(10000, 2000, 100, 500, 0, 1760)).toBeCloseTo(6640, 4);
+    });
+
+    it('treats omitted preferred stock as zero (backward compatible)', () => {
+      expect(calcEquityValue(10000, 2000, 100, 500, 0)).toBe(calcEquityValue(10000, 2000, 100, 500, 0, 0));
+    });
   });
 
   describe('calcEquityValueCommonStock', () => {

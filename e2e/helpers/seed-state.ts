@@ -38,6 +38,7 @@ export const AAPL_STATE = {
     { id: 'totalDebt',               label: 'Total Debt',                   question: '', value: 108_040_000_000,  unit: '$' },
     { id: 'cash',                    label: 'Cash',                         question: '', value: 67_150_000_000,   unit: '$' },
     { id: 'minorityInterest',        label: 'Minority Interest',            question: '', value: 0,                unit: '$' },
+    { id: 'preferredStock',          label: 'Preferred Stock',              question: '', value: 0,                unit: '$' },
     { id: 'interestExpense',         label: 'Interest Expense',             question: '', value: 3_930_000_000,    unit: '$' },
     { id: 'effectiveTaxRate',        label: 'Effective Tax Rate',           question: '', value: 14.7,            unit: '%' },
     { id: 'marginalTaxRate',         label: 'Marginal Tax Rate',            question: '', value: 26,              unit: '%' },

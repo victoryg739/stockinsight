@@ -121,6 +121,17 @@ When consolidating financial statements, the parent counts **100%** of the subsi
         unit: "$"
     },
     {
+        id: "preferredStock",
+        label: "Preferred Stock",
+        question: `## Preferred Stock
+
+Preferred shareholders are paid **before** common shareholders, so their claim is **deducted from firm value**, just like debt and minority interest, before dividing by common shares outstanding.
+
+Pulled from the latest quarterly balance sheet (carrying value, including preferred classified as **mezzanine / temporary equity**). For convertible preferred that is deep in the money, you can instead set this to 0 and add the as-converted shares to shares outstanding.`,
+        value: 0,
+        unit: "$"
+    },
+    {
         id: "interestExpense",
         label: "Interest Expense",
         question: `## Interest Expense

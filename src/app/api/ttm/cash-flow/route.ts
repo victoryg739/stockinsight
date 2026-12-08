@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const symbol = searchParams.get('symbol');
     const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
-    const url = `https://valuation-yfinance.vercel.app/ttm_cash_flow${symbol}`;
+    const url = `https://valuation-yfinance.vercel.app/ttm_cash_flow/${symbol}`;
 
     try {
         const response = await fetch(url, { cache: 'no-store' });

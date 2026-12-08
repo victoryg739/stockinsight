@@ -145,6 +145,7 @@ const CurrencyConverterPopoutPage: React.FC<CurrencyConverterPopoutPageProps> = 
     { label: "Cash", id: "cash", original: 0, converted: 0 },
     { label: "Total Equity", id: "totalEquity", original: 0, converted: 0 },
     { label: "Minority Interest", id: "minorityInterest", original: 0, converted: 0 },
+    { label: "Preferred Stock", id: "preferredStock", original: 0, converted: 0 },
     { label: "Interest Expense", id: "interestExpense", original: 0, converted: 0 },
   ]);
 
@@ -340,7 +341,7 @@ const CurrencyConverterPopoutPage: React.FC<CurrencyConverterPopoutPageProps> = 
     }
 
     // List of IDs to convert
-    const idsToConvert = ["baseRevenue", "totalEquity", "totalDebt", "cash", "minorityInterest", "interestExpense"];
+    const idsToConvert = ["baseRevenue", "totalEquity", "totalDebt", "cash", "minorityInterest", "preferredStock", "interestExpense"];
 
     // Update each field in fetchedInputs
     idsToConvert.forEach((id) => {

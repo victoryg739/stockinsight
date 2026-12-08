@@ -55,6 +55,7 @@ export function buildValuationPrompt(params: ValuationPromptParams): string {
     const totalDebt = findNumber(fetchedInputs, "totalDebt");
     const totalEquity = findNumber(fetchedInputs, "totalEquity");
     const cash = findNumber(fetchedInputs, "cash");
+    const preferredStock = findNumber(fetchedInputs, "preferredStock");
     const interestExpense = findNumber(fetchedInputs, "interestExpense");
     const currentSharePrice = findNumber(fetchedInputs, "currentSharePrice");
     const sharesOutstanding = findNumber(fetchedInputs, "impliedSharesOutstanding");
@@ -81,7 +82,7 @@ ${summary ? `- Business summary: ${summary}\n` : ""}
 - Total debt: ${fmtMillion(totalDebt, currency)}
 - Book equity: ${fmtMillion(totalEquity, currency)}
 - Cash & short-term investments: ${fmtMillion(cash, currency)}
-- Interest expense: ${fmtMillion(interestExpense, currency)}
+${preferredStock ? `- Preferred stock (deducted from firm value): ${fmtMillion(preferredStock, currency)}\n` : ""}- Interest expense: ${fmtMillion(interestExpense, currency)}
 - Invested capital (equity + debt − cash): ${fmtMillion(investedCapital, currency)}
 - Base-year sales-to-capital ratio: ${baseSalesToCap || "not available"}
 - Share price: ${currentSharePrice ? `${currentSharePrice} ${currency}` : "not available"}, shares outstanding: ${sharesOutstanding ? sharesOutstanding.toLocaleString("en-US") : "not available"}

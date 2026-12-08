@@ -451,7 +451,8 @@ const SensitivityAnalysisPopoutPage: React.FC<SensitivityAnalysisPopoutPageProps
       totalDebt,
       fetchedInputValues["minorityInterest"] || 0, // Use fetched value or default to 0
       cash,
-      fetchedInputValues["nonOperatingAssets"] || 0 // Use fetched value or default to 0
+      fetchedInputValues["nonOperatingAssets"] || 0, // Use fetched value or default to 0
+      fetchedInputValues["preferredStock"] || 0
     );
     const equityValueCommonStock = FinCalc.calcEquityValueCommonStock(
       equityValue,
