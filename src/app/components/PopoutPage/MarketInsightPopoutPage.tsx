@@ -6,6 +6,7 @@ import MetricSection from "../MarketInsightTable";
 import { useQuery } from "@tanstack/react-query";
 import * as queryFn from "../../utils/queryAPIFunctions";
 import { convRound2Dp, convToMillion } from "../../utils/helper";
+import { averageCompMetrics, CompAverages, CompRow, emptyCompRow } from "../../utils/compAnalysis";
 import { CiSearch } from "react-icons/ci";
 import { IoReloadCircle } from "react-icons/io5";
 import { MdContentCopy } from "react-icons/md";
@@ -47,6 +48,14 @@ type InputStats = {
 const toPct = (v: number | null | undefined): number | null =>
   v != null ? parseFloat((v * 100).toFixed(4)) : null;
 
+/** Empty comp cell: "N/A" with a reason for lenders (no operating income line), else "—". */
+const Unavailable = ({ row }: { row: CompRow }) =>
+  row.noOperatingIncome ? (
+    <span title="Banks and lenders report no operating income or EBIT, so this isn't available">N/A</span>
+  ) : (
+    <>—</>
+  );
+
 // ─── Spinner ─────────────────────────────────────────────────────────────────
 
 const Spinner = ({ size = 10, color = "text-blue-500" }: { size?: number; color?: string }) => (
@@ -80,12 +89,9 @@ const MarketInsightPopoutPage = ({
   const [loadingPeers, setLoadingPeers] = useState(false);
 
   // ── Comp analysis ──
-  const compAnalysisRef = useRef([
-    { ticker: symbol, shortName: "", revenue: 0, ebit: 0, ebitMargin: 0, peRatio: 0, roic: 0 },
-    { ticker: "", shortName: "", revenue: 0, ebit: 0, ebitMargin: 0, peRatio: 0, roic: 0 },
-  ]);
+  const compAnalysisRef = useRef<CompRow[]>([emptyCompRow(symbol), emptyCompRow()]);
   const [inputTickers, setInputTickers] = useState<string[]>([symbol, ""]);
-  const [averages, setAverages] = useState({ avgRoic: "N/A", avgPeRatio: "N/A", avgEbitMargin: "N/A" });
+  const [averages, setAverages] = useState<CompAverages>({ avgRoic: null, avgPeRatio: null, avgEbitMargin: null });
   const [isFetchingCompAnalysis, setIsFetchingCompAnalysis] = useState(false);
   const [, forceUpdate] = useState({});
   const triggerReRender = () => forceUpdate({});
@@ -174,37 +180,13 @@ const MarketInsightPopoutPage = ({
         )
       );
 
-      const avg = {
-        ebitMargin: { value: 0, count: 0 },
-        peRatio: { value: 0, count: 0 },
-        roic: { value: 0, count: 0 },
-      };
-
       results.forEach((result, index) => {
         if (result && compAnalysisRef.current[index]) {
           compAnalysisRef.current[index] = { ...compAnalysisRef.current[index], ...result };
-          if (result.ticker !== "") {
-            if (result.ebitMargin != null) {
-              avg.ebitMargin.count++;
-              avg.ebitMargin.value += (result.ebitMargin - avg.ebitMargin.value) / avg.ebitMargin.count;
-            }
-            if (result.peRatio != null && result.peRatio !== 0) {
-              avg.peRatio.count++;
-              avg.peRatio.value += (result.peRatio - avg.peRatio.value) / avg.peRatio.count;
-            }
-            if (result.roic != null && result.roic !== 0) {
-              avg.roic.count++;
-              avg.roic.value += (result.roic - avg.roic.value) / avg.roic.count;
-            }
-          }
         }
       });
 
-      setAverages({
-        avgEbitMargin: convRound2Dp(avg.ebitMargin.value),
-        avgPeRatio: convRound2Dp(avg.peRatio.value),
-        avgRoic: convRound2Dp(avg.roic.value),
-      });
+      setAverages(averageCompMetrics(results));
       triggerReRender();
     } catch (error) {
       console.error("Error fetching comp analysis:", error);
@@ -521,16 +503,16 @@ const MarketInsightPopoutPage = ({
                         {item.revenue ? `$${convToMillion(item.revenue)}` : "—"}
                       </td>
                       <td className="px-5 py-3 text-sm text-gray-700 dark:text-gray-200 font-mono">
-                        {item.ebit ? `$${convToMillion(item.ebit)}` : "—"}
+                        {item.ebit != null ? `$${convToMillion(item.ebit)}` : <Unavailable row={item} />}
                       </td>
                       <td className="px-5 py-3 text-sm text-gray-700 dark:text-gray-200 font-mono">
-                        {item.ebitMargin ? `${convRound2Dp(item.ebitMargin)}%` : "—"}
+                        {item.ebitMargin != null ? `${convRound2Dp(item.ebitMargin)}%` : <Unavailable row={item} />}
                       </td>
                       <td className="px-5 py-3 text-sm text-gray-700 dark:text-gray-200 font-mono">
                         {item.peRatio ? convRound2Dp(item.peRatio) : "—"}
                       </td>
                       <td className="px-5 py-3 text-sm text-gray-700 dark:text-gray-200 font-mono">
-                        {item.roic ? `${convRound2Dp(item.roic)}%` : "—"}
+                        {item.roic != null ? `${convRound2Dp(item.roic)}%` : <Unavailable row={item} />}
                       </td>
                     </tr>
                   ))}
@@ -541,13 +523,13 @@ const MarketInsightPopoutPage = ({
                     <td className="px-5 py-3 text-sm font-mono text-gray-600 dark:text-gray-400">—</td>
                     <td className="px-5 py-3 text-sm font-mono text-gray-600 dark:text-gray-400">—</td>
                     <td className="px-5 py-3 text-sm font-mono text-gray-800 dark:text-gray-200">
-                      {averages.avgEbitMargin !== "N/A" ? `${averages.avgEbitMargin}%` : "—"}
+                      {averages.avgEbitMargin != null ? `${convRound2Dp(averages.avgEbitMargin)}%` : "—"}
                     </td>
                     <td className="px-5 py-3 text-sm font-mono text-gray-800 dark:text-gray-200">
-                      {averages.avgPeRatio !== "N/A" ? averages.avgPeRatio : "—"}
+                      {averages.avgPeRatio != null ? convRound2Dp(averages.avgPeRatio) : "—"}
                     </td>
                     <td className="px-5 py-3 text-sm font-mono text-gray-800 dark:text-gray-200">
-                      {averages.avgRoic !== "N/A" ? `${averages.avgRoic}%` : "—"}
+                      {averages.avgRoic != null ? `${convRound2Dp(averages.avgRoic)}%` : "—"}
                     </td>
                   </tr>
                 </tbody>
@@ -557,7 +539,7 @@ const MarketInsightPopoutPage = ({
               <div className="p-4 border-t border-gray-100 dark:border-gray-700 dark:bg-gray-800">
                 <button
                   onClick={() => {
-                    compAnalysisRef.current.push({ ticker: "", shortName: "", revenue: 0, ebit: 0, ebitMargin: 0, peRatio: 0, roic: 0 });
+                    compAnalysisRef.current.push(emptyCompRow());
                     setInputTickers([...inputTickers, ""]);
                     triggerReRender();
                   }}

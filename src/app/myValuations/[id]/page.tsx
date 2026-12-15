@@ -19,6 +19,8 @@ import ROICTable from "@/app/components/ROICTable";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { MdEdit } from "react-icons/md";
+import FcfeValuationTable from "@/app/components/fcfe/FcfeValuationTable";
+import FcfeEquityValue from "@/app/components/fcfe/FcfeEquityValue";
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -80,6 +82,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       </div>
     );
   }
+  const isFcfe = valuationQuery?.override_flags?.modelType === "fcfe";
+
   return (
     <div>
       <Navbar />
@@ -90,9 +94,15 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             <div className="text-center">
               <span className="font-bold mr-2">Valued Date: </span>
               {epochToDateTime(valuationQuery.valued_date)}
+              <span
+                data-testid="valuation-model-type"
+                className="ml-3 px-2 py-0.5 rounded text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
+              >
+                {isFcfe ? "FCFE" : "FCFF"}
+              </span>
             </div>
             <button
-              onClick={() => router.push(`/fcff?editId=${id}`)}
+              onClick={() => router.push(`/${isFcfe ? "fcfe" : "fcff"}?editId=${id}`)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white textsm font-medium transition-colors"
             >
               <MdEdit className="h-4 w-4" />
@@ -183,6 +193,30 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         <div
           className="mt-10 mx-5 px-5 py-10 bg-white dark:bg-gray-800 rounded-2xl drop-shadow-md border dark:border-gray-700"
         >
+          {isFcfe ? (
+            <>
+              <div className="flex flex-col items-center mb-14 mt-10">
+                <h2 className="font-medium text-xl mb-4 text-gray-700 dark:text-gray-200">Present Value of Free Cash Flow to Equity</h2>
+                <div className="w-full max-w h-0.5 bg-gray-200 dark:bg-gray-600"></div>
+              </div>
+              <FcfeValuationTable rows={valuationQuery.valuation_model ?? []} />
+              {Array.isArray(valuationQuery.roic_data?.fcfeRoeRows) && (
+                <>
+                  <div className="flex flex-col items-center mb-14 mt-14">
+                    <h2 className="font-medium text-xl mb-4 text-gray-700 dark:text-gray-200">Return on Equity</h2>
+                    <div className="w-full max-w h-0.5 bg-gray-200 dark:bg-gray-600"></div>
+                  </div>
+                  <FcfeValuationTable rows={valuationQuery.roic_data.fcfeRoeRows} testId="fcfe-roe-table" />
+                </>
+              )}
+              <div className="flex flex-col items-center mb-4 mt-14">
+                <h2 className="font-medium text-xl mb-4 text-gray-700 dark:text-gray-200">Equity Value</h2>
+                <div className="w-full max-w h-0.5 bg-gray-200 dark:bg-gray-600"></div>
+              </div>
+              <FcfeEquityValue rows={valuationQuery.valuation_output ?? []} valuePerShare={Number(valuationQuery.implied_share_price)} />
+            </>
+          ) : (
+          <>
           <div className="flex flex-col items-center mb-14 mt-10">
             <h2 className="font-medium text-xl mb-4 text-gray-700 dark:text-gray-200">Present Value of Free Cash Flow</h2>
             <div className="w-full max-w h-0.5 bg-gray-200 dark:bg-gray-600"></div>
@@ -203,6 +237,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             <div className="w-full max-w h-0.5 bg-gray-200 dark:bg-gray-600"></div>
           </div>
           <EquityValue data={valuationQuery.valuation_output} />
+          </>
+          )}
           <ImpliedValue
             title={valuationQuery.symbol}
             value={Number(valuationQuery.implied_share_price)}

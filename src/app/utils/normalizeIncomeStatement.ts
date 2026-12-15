@@ -23,6 +23,37 @@ export function normalizeIncomeValues(values: Values): Values {
 }
 
 /**
+ * Banks and card lenders (AXP, JPM...) come from Yahoo in a financial-company
+ * format: revenue is already net of interest expense and there is no
+ * Operating Income, EBIT or "As Reported" line at all, because for a lender
+ * interest is an operating cost. Pretax income is the nearest GAAP profit line
+ * (AXP FY2025: 72,229M revenue net of interest - 5,256M provisions
+ * - 53,178M expenses = 13,795M, per the 10-K).
+ * Insurers differ: they have no Operating Income but do have EBIT.
+ */
+export function lacksOperatingIncome(values: Values | null | undefined): boolean {
+    if (!values || typeof values !== "object") return false;
+    return (
+        values["Total Operating Income As Reported"] == null &&
+        values["Operating Income"] == null &&
+        values["EBIT"] == null &&
+        values["Pretax Income"] != null
+    );
+}
+
+/**
+ * True when no year with revenue has an operating-income line, so the whole
+ * statement is in the financial-company format (see lacksOperatingIncome).
+ * Decided per statement, not per year, so a table never mixes operating and
+ * pre-tax margins.
+ */
+export function isLenderFormatStatement(rows: unknown): boolean {
+    if (!Array.isArray(rows)) return false;
+    const withRevenue = (rows as Row[]).filter((r) => r?.values?.["Total Revenue"] != null);
+    return withRevenue.length > 0 && withRevenue.every((r) => lacksOperatingIncome(r.values));
+}
+
+/**
  * Yahoo also dropped "Total Liabilities Net Minority Interest" for some tickers
  * (e.g. NVDA, every year). Current + non-current liabilities equals it exactly
  * wherever both are reported, and matches the 10-K "Total liabilities".

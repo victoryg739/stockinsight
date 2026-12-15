@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { convRound2Dp, extractLatestQuarterValues } from './helper';
 import { encodeParams } from '../utils/helper'; // Make sure this import exists
+import { CompRow, emptyCompRow } from './compAnalysis';
+import { lacksOperatingIncome } from './normalizeIncomeStatement';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -464,7 +466,7 @@ export const fetchYahooHistoricalInvestedCap = async (symbol: string) => {
 };
 
 // Get comp analysis results using yfinance API
-export const fetchCompAnalysis = async (symbol: string) => {
+export const fetchCompAnalysis = async (symbol: string): Promise<CompRow | undefined> => {
     try {
         if (symbol === "") {
             return;
@@ -479,8 +481,14 @@ export const fetchCompAnalysis = async (symbol: string) => {
         // Access the inner object using the timestamp key
         const incomeStatement = ttmData[timestampKey];
 
+        // Banks/lenders (AXP, JPM) report no operating income: getOperatingIncome is NaN,
+        // so EBIT, EBIT margin and ROIC are not available rather than 0
+        const revenue = incomeStatement["Total Revenue"];
+        const operatingIncome = getOperatingIncome(incomeStatement);
+        const hasOperatingIncome = Number.isFinite(operatingIncome);
+
         // Calculate EBIT margin
-        const ebitMargin = (getOperatingIncome(incomeStatement) / incomeStatement["Total Revenue"]) * 100;
+        const ebitMargin = hasOperatingIncome && revenue ? (operatingIncome / revenue) * 100 : null;
 
         // Fetch stock info
         const { data: stockInfo } = await axios.get(`/api/stock-info?symbol=${symbol}`);
@@ -489,8 +497,8 @@ export const fetchCompAnalysis = async (symbol: string) => {
         const { data: balanceSheetData } = await axios.get(`/api/quarterly/balance-sheet?symbol=${symbol}`);
         const latestQtr = extractLatestQuarterValues(balanceSheetData);
 
-        let roic = 0;
-        if (latestQtr) {
+        let roic: number | null = null;
+        if (latestQtr && hasOperatingIncome) {
             // Calculate invested capital = Total Equity + Total Debt - Cash
             const totalEquity = latestQtr["Total Equity Gross Minority Interest"] || 0;
             const totalDebt = latestQtr["Total Debt"] || 0;
@@ -504,7 +512,7 @@ export const fetchCompAnalysis = async (symbol: string) => {
                 if (effectiveTaxRate < 0) effectiveTaxRate = 0;
             }
 
-            const ebitAfterTax = getOperatingIncome(incomeStatement) * (1 - effectiveTaxRate / 100);
+            const ebitAfterTax = operatingIncome * (1 - effectiveTaxRate / 100);
 
             // Calculate ROIC = (EBIT After Tax / Invested Capital) × 100
             if (investedCapital > 0) {
@@ -515,24 +523,17 @@ export const fetchCompAnalysis = async (symbol: string) => {
         return {
             ticker: symbol,
             shortName: stockInfo.shortName || symbol,
-            revenue: incomeStatement["Total Revenue"] || 0,
-            ebit: getOperatingIncome(incomeStatement) || 0,
-            ebitMargin: ebitMargin || 0,
-            peRatio: stockInfo.trailingPE || 0,
-            roic: roic
+            revenue: revenue || 0,
+            ebit: hasOperatingIncome ? operatingIncome : null,
+            ebitMargin,
+            peRatio: stockInfo.trailingPE || null,
+            roic,
+            noOperatingIncome: lacksOperatingIncome(incomeStatement),
         };
 
     } catch (error) {
         console.error(`Error fetching comp analysis for ${symbol}:`, error);
-        return {
-            ticker: symbol,
-            shortName: "",
-            revenue: 0,
-            ebit: 0,
-            ebitMargin: 0,
-            peRatio: 0,
-            roic: 0
-        };
+        return emptyCompRow(symbol);
     }
 };
 

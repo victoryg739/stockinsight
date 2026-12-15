@@ -84,3 +84,16 @@ Also called **book value** or **net worth** — the amount of value held by shar
     "Total Debt": "The **sum of all** short-term and long-term debt obligations.",
     "Net Debt": "**Formula:** `Total Debt − Cash & Cash Equivalents`"
 };
+
+// Banks and card lenders (AXP, JPM...) have no operating-income line: for them the
+// "Operating Margin" / "Operating Income Growth Rate" rows are computed from pretax income.
+export const LENDER_FORMAT_DEFINITIONS: Record<string, string> = {
+    "Operating Margin": `## Pre-tax Margin
+
+**Formula:** \`Pretax Income ÷ Revenue\`
+
+This company reports as a **bank / lender**: interest it pays on deposits and borrowings is an operating cost, so its filings have no operating income or EBIT line. Revenue is already **net of interest expense**, so pretax income is the closest measure of operating profit.
+
+Includes one-off items (e.g. gains on selling a business) and is **not comparable** with the EBIT margins of non-financial companies.`,
+    "Operating Income Growth Rate": "Year-over-year growth in **pretax income** — used because lenders report no operating income line. Shown only when the prior year was profitable.",
+};

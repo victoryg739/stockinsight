@@ -120,6 +120,20 @@ const Navbar = () => {
             </li>
             <li className="w-full">
               <a
+                href="/fcfe"
+                className={`flex items-center gap-1 py-2 px-2 md:px-3 rounded-lg ${
+                  isActive("/fcfe")
+                    ? "text-white bg-blue-600 md:bg-blue-600"
+                    : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                } transition-colors w-full md:w-auto text-sm md:text-sm`}
+                aria-current={isActive("/fcfe") ? "page" : undefined}
+              >
+                <IoIosCalculator className="flex-shrink-0" />
+                <span className="whitespace-nowrap">FCFE Valuation</span>
+              </a>
+            </li>
+            <li className="w-full">
+              <a
                 href="/myValuations"
                 className={`flex items-center gap-1 py-2 px-2 md:px-3 rounded-lg ${
                   isActive("/myValuations")

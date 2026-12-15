@@ -6,6 +6,8 @@ import {
     ttmInterestFromQuarters,
     normalizeBalanceValues,
     normalizeBalanceRows,
+    lacksOperatingIncome,
+    isLenderFormatStatement,
 } from '@/app/utils/normalizeIncomeStatement';
 
 describe('normalizeIncomeValues', () => {
@@ -95,5 +97,56 @@ describe('normalizeBalanceValues', () => {
     it('maps [{date, values}] rows', () => {
         const rows = normalizeBalanceRows([{ date: '2026-01-31', values: { 'Current Liabilities': 1, 'Total Non Current Liabilities Net Minority Interest': 2 } }]) as any[];
         expect(rows[0].values['Total Liabilities Net Minority Interest']).toBe(3);
+    });
+});
+
+// AXP FY2025 10-K: revenue net of interest expense 72,229M, pretax income 13,795M.
+// Yahoo returns it in its bank format: no Operating Income / EBIT / As Reported line.
+const AXP_FY2025 = {
+    'Operating Revenue': 72_230e6,
+    'Total Revenue': 72_230e6,
+    'Net Interest Income': 17_364e6,
+    'Pretax Income': 13_795e6,
+    'Net Income': 10_833e6,
+};
+
+describe('lender (bank-format) income statements', () => {
+    it('flags a year with pretax income but no operating income line (AXP)', () => {
+        expect(lacksOperatingIncome(AXP_FY2025)).toBe(true);
+    });
+
+    it('does not flag companies that report any operating line', () => {
+        expect(lacksOperatingIncome({ ...AXP_FY2025, 'Operating Income': 1 })).toBe(false);
+        expect(lacksOperatingIncome({ ...AXP_FY2025, 'Total Operating Income As Reported': 1 })).toBe(false);
+        // insurers: no Operating Income but EBIT is there
+        expect(lacksOperatingIncome({ ...AXP_FY2025, EBIT: 1 })).toBe(false);
+    });
+
+    it('does not flag an empty year', () => {
+        expect(lacksOperatingIncome({})).toBe(false);
+        expect(lacksOperatingIncome(null)).toBe(false);
+    });
+
+    it('treats a statement as lender format only if every year with revenue lacks operating income', () => {
+        // Yahoo appends a near-empty placeholder year (no revenue) — it must not count either way
+        const axp = [
+            { date: '2025-12-31', values: AXP_FY2025 },
+            { date: '2024-12-31', values: { ...AXP_FY2025, 'Total Revenue': 65_949e6 } },
+            { date: '2021-12-31', values: { 'Occupancy And Equipment': 2_431e6 } },
+        ];
+        expect(isLenderFormatStatement(axp)).toBe(true);
+
+        const mixed = [axp[0], { date: '2024-12-31', values: { 'Total Revenue': 1, 'Operating Income': 1 } }];
+        expect(isLenderFormatStatement(mixed)).toBe(false);
+    });
+
+    it('is false for missing or empty data', () => {
+        expect(isLenderFormatStatement(undefined)).toBe(false);
+        expect(isLenderFormatStatement([])).toBe(false);
+        expect(isLenderFormatStatement({ error: 'No data found' })).toBe(false);
+    });
+
+    it('pre-tax margin for AXP FY2025 is 19.1%, the figure the popout shows', () => {
+        expect((AXP_FY2025['Pretax Income'] / AXP_FY2025['Total Revenue']) * 100).toBeCloseTo(19.1, 1);
     });
 });

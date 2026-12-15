@@ -67,7 +67,12 @@ interface SensitivityAnalysisPopoutPageProps {
   searchedSymbol: string;
   stockInfo: StockInfoField[];
   terminalOverrides: TerminalOverrides;
+  /** Optional, for other valuation models (FCFE). Defaults keep the FCFF behaviour. */
+  fetchedVariableIds?: string[];
+  calculateValue?: (inputs: Record<string, number>, fetchedInputs: Record<string, number>) => number;
 }
+
+const DEFAULT_FETCHED_VARIABLE_IDS = ["initialWacc", "riskFreeRate", "roicTerminalYear"];
 
 const CustomSensitivityTooltip: React.FC<CustomSensitivityTooltipProps> = ({
   active,
@@ -117,6 +122,8 @@ const SensitivityAnalysisPopoutPage: React.FC<SensitivityAnalysisPopoutPageProps
   searchedSymbol,
   stockInfo,
   terminalOverrides,
+  fetchedVariableIds = DEFAULT_FETCHED_VARIABLE_IDS,
+  calculateValue,
 }) => {
   const popoutRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -136,7 +143,7 @@ const SensitivityAnalysisPopoutPage: React.FC<SensitivityAnalysisPopoutPageProps
       unit: input.unit || "",
     })),
     ...fetchedInputs
-      .filter((input) => ["initialWacc", "riskFreeRate", "roicTerminalYear"].includes(input.id))
+      .filter((input) => fetchedVariableIds.includes(input.id))
       .map((input) => ({
         id: input.id,
         label: input.label,
@@ -263,7 +270,9 @@ const SensitivityAnalysisPopoutPage: React.FC<SensitivityAnalysisPopoutPageProps
           modifiedFetchedInputs[primaryVariable.id] = primaryValue;
         }
 
-        const intrinsicValue = calculateIntrinsicValue(modifiedInputs, modifiedFetchedInputs);
+        const intrinsicValue = calculateValue
+          ? calculateValue(modifiedInputs, modifiedFetchedInputs)
+          : calculateIntrinsicValue(modifiedInputs, modifiedFetchedInputs);
 
         if (isNaN(intrinsicValue) || !isFinite(intrinsicValue)) {
           console.warn(`Skipping result for ${primaryVariable.label}=${primaryValue} due to invalid intrinsic value.`);

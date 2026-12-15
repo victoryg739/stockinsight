@@ -663,7 +663,10 @@ export default function MyValuationsPage() {
                           <StockLogo symbol={item.symbol} height={50} width={50} className="mr-2" alt="logo" />
                         </div>
                         <div>
-                          <h3 className="font-bold text-xl text-gray-900 dark:text-white">{item.symbol}</h3>
+                          <h3 className="font-bold text-xl text-gray-900 dark:text-white">
+                            {item.symbol}
+                            {isFcfeValuation(item) && <FcfeBadge />}
+                          </h3>
                           <p className="text-sm text-gray-500 dark:text-gray-400 truncate max-w-[180px]">{stockName}</p>
                         </div>
                       </div>
@@ -767,7 +770,7 @@ export default function MyValuationsPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          router.push(`/fcff?symbol=${item.symbol}&fresh=1`);
+                          router.push(`/${isFcfeValuation(item) ? "fcfe" : "fcff"}?symbol=${item.symbol}&fresh=1`);
                         }}
                         className="mt-2 w-full text-center text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded-lg py-1.5 transition-colors"
                       >
@@ -897,7 +900,10 @@ export default function MyValuationsPage() {
                             <StockLogo symbol={item.symbol} height={50} width={50} className="mr-2" alt="logo" />
                           </div>
                           <div className="ml-4">
-                            <div className="font-bold text-gray-900 dark:text-white">{item.symbol}</div>
+                            <div className="font-bold text-gray-900 dark:text-white">
+                              {item.symbol}
+                              {isFcfeValuation(item) && <FcfeBadge />}
+                            </div>
                             <div className="text-sm text-gray-500 dark:text-gray-400 truncate max-w-[200px]">{stockName}</div>
                           </div>
                         </div>
@@ -1154,3 +1160,17 @@ export default function MyValuationsPage() {
     </>
   );
 }
+
+/** FCFE valuations are tagged in override_flags by the FCFE page; everything else is FCFF. */
+function isFcfeValuation(item: any): boolean {
+  return item?.override_flags?.modelType === "fcfe";
+}
+
+const FcfeBadge = () => (
+  <span
+    data-testid="fcfe-badge"
+    className="ml-2 align-middle px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300"
+  >
+    FCFE
+  </span>
+);

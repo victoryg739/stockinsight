@@ -588,6 +588,12 @@ function FCFFPageContent() {
     Number(getInputValue("totalEquity", "fetchedInputs")) !== 0 &&
     !Number(getInputValue("totalDebt", "fetchedInputs")) &&
     [sCapY1, sCapY2to5, sCapY6to10].some((v) => !Number(v));
+  // Banks and card lenders (AXP, JPM) come from Yahoo with no operating income or
+  // EBIT line, so the base EBIT margin can't be computed and lands at exactly 0%.
+  // Warn only; the calculation is left alone (user decision 2026-12-09).
+  const showMissingEbitMarginWarning =
+    Number(getInputValue("baseRevenue", "fetchedInputs")) > 0 &&
+    Number(getInputValue("baseEbitMargin", "fetchedInputs")) === 0;
   const effectiveTaxRate = getInputValue("effectiveTaxRate", "fetchedInputs");
   const marginalTaxRate = getInputValue("marginalTaxRate", "fetchedInputs");
 
@@ -878,6 +884,24 @@ function FCFFPageContent() {
                     />
                   ))}
               </div>
+              {showMissingEbitMarginWarning && (
+                <div
+                  role="alert"
+                  data-testid="missing-ebit-margin-warning"
+                  className="flex items-start gap-3 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-xl text-amber-800 dark:text-amber-300 text-sm"
+                >
+                  <RiErrorWarningLine className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">No operating margin for this company, so the base EBIT margin is 0%</p>
+                    <p className="mt-1">
+                      Yahoo reports this company like a bank or lender, with no operating income or EBIT line: the
+                      interest it pays is a cost of doing business, not financing. A free-cash-flow-to-firm DCF
+                      doesn&apos;t suit lenders, so treat this valuation with caution. If you still want to use it,
+                      enter a Base EBIT Margin under Show More. Fundamental Data shows the pre-tax margin as a guide.
+                    </p>
+                  </div>
+                </div>
+              )}
               {showDebtFreeSalesToCapWarning && (
                 <div
                   role="alert"

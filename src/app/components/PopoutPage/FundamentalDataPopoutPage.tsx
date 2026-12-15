@@ -16,7 +16,8 @@ import { TbAlpha } from "react-icons/tb";
 import { FaFileAlt, FaExternalLinkAlt } from "react-icons/fa";
 import StockLogo from "../StockLogo";
 import CustomTooltip from "../CustomTooltip";
-import { FUNDAMENTAL_DEFINITIONS } from "../../utils/fundamentalDataDefinitions";
+import { FUNDAMENTAL_DEFINITIONS, LENDER_FORMAT_DEFINITIONS } from "../../utils/fundamentalDataDefinitions";
+import { isLenderFormatStatement } from "../../utils/normalizeIncomeStatement";
 
 interface FundamentalDataPopoutPageProps {
   setIsPopoutOpen: (isOpen: boolean) => void;
@@ -164,6 +165,10 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
     },
     enabled: !!symbol,
   });
+
+  // Banks / card lenders (AXP, JPM) have no operating-income line, so their
+  // margin and growth rows are computed from pretax income instead
+  const lenderFormat = isLenderFormatStatement(incomeStatementData);
 
   // Fetch balance sheet data from Yahoo Finance
   const {
@@ -326,7 +331,8 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
         const taxProvision = incomeValues["Tax Provision"];
         const pretaxIncome = incomeValues["Pretax Income"];
         const taxRate = pretaxIncome !== 0 ? taxProvision / pretaxIncome : 0;
-        const nopat = operatingIncome * (1 - taxRate);
+        // Lenders have no operating income (NaN here): ROIC isn't meaningful for them
+        const nopat = Number.isFinite(operatingIncome) ? operatingIncome * (1 - taxRate) : null;
 
         const totalEquity =
           balanceValues["Stockholders Equity"] || balanceValues["Total Equity Gross Minority Interest"];
@@ -334,7 +340,7 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
         const cash = balanceValues["Cash And Cash Equivalents"];
         const investedCapital = totalEquity + totalDebt - cash;
 
-        const roic = investedCapital !== 0 ? nopat / investedCapital : null;
+        const roic = nopat != null && investedCapital !== 0 ? nopat / investedCapital : null;
 
         // Calculate Return on Equity (ROE)
         const netIncome = incomeValues["Net Income"];
@@ -381,6 +387,9 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
 
   // Format field names for display
   const formatFieldName = (field: string): string => {
+    if (lenderFormat && field === "Operating Margin") return "Pre-tax Margin (%)";
+    if (lenderFormat && field === "Operating Income Growth Rate") return "Pre-tax Income Growth Rate (%)";
+
     // Map specific field names to cleaner display names
     const fieldNameMapping: { [key: string]: string } = {
       // Balance Sheet Mappings
@@ -483,6 +492,7 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
   // Format metric values
   const formatMetricValue = (value: any, isPercentage: boolean): string => {
     if (value === null || value === undefined) return "N/A";
+    if (typeof value === "number" && !Number.isFinite(value)) return "N/A";
 
     if (isPercentage) {
       return `${(value * 100).toFixed(2)}%`;
@@ -550,25 +560,25 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
           }
         }
 
+        // Lenders: these two rows are relabelled "Pre-tax ..." and use pretax income
+        const profitKey = lenderFormat ? "Pretax Income" : "Operating Income";
+
         // Operating Income Growth Rate
         // A growth rate off a negative (loss-making) base is meaningless, e.g. -157.8M -> +266.4M
         // would read as -268.8%, so only compute it when the prior year was profitable
-        if (previousData && currentData.values["Operating Income"] != null && previousData.values["Operating Income"] > 0) {
-          const currentOperatingIncome = currentData.values["Operating Income"];
-          const previousOperatingIncome = previousData.values["Operating Income"];
-          const growthRate = ((currentOperatingIncome - previousOperatingIncome) / previousOperatingIncome) * 100;
+        if (previousData && currentData.values[profitKey] != null && previousData.values[profitKey] > 0) {
+          const currentProfit = currentData.values[profitKey];
+          const previousProfit = previousData.values[profitKey];
+          const growthRate = ((currentProfit - previousProfit) / previousProfit) * 100;
           currentData.values["Operating Income Growth Rate"] = growthRate;
         } else {
           currentData.values["Operating Income Growth Rate"] = null;
         }
 
         // Operating Margin
-        if (currentData.values["Operating Income"] && currentData.values["Total Revenue"]) {
-          const operatingMargin = (currentData.values["Operating Income"] / currentData.values["Total Revenue"]) * 100;
-          currentData.values["Operating Margin"] = operatingMargin;
-        } else {
-          currentData.values["Operating Margin"] = null;
-        }
+        const profit = currentData.values[profitKey];
+        const revenue = currentData.values["Total Revenue"];
+        currentData.values["Operating Margin"] = profit != null && revenue ? (profit / revenue) * 100 : null;
       }
     }
 
@@ -587,100 +597,108 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
     });
 
     // Convert to array and sort fields
+    // Additional ordering for specific fields
+    const fieldOrder: string[] = isBalanceSheet
+      ? [
+          // Current Assets Section
+          "Current Assets", // Section header
+          "Cash And Cash Equivalents",
+          "Restricted Cash",
+          "Other Short Term Investments",
+          "Cash Cash Equivalents And Short Term Investments",
+          "Receivables",
+          "Accounts Receivable",
+          "Taxes Receivable",
+          "Other Receivables",
+          "Inventory",
+          "Prepaid Expenses",
+          "Current Deferred Assets",
+          "Other Current Assets",
+
+          // Non-Current Assets Section
+          "Total Non Current Assets", // Section header
+          "Net PPE",
+          "Goodwill",
+          "Other Intangible Assets",
+          "Goodwill And Other Intangible Assets",
+          "Long Term Equity Investment",
+          "Investmentin Financial Assets",
+          "Investments And Advances",
+          "Non Current Deferred Taxes Assets",
+          "Non Current Prepaid Assets",
+          "Other Non Current Assets",
+
+          // Total Assets
+          "Total Assets",
+
+          // Current Liabilities Section
+          "Current Liabilities", // Section header
+          "Current Debt",
+          "Current Capital Lease Obligation",
+          "Accounts Payable",
+          "Current Deferred Revenue",
+          "Income Tax Payable",
+          "Other Current Liabilities",
+
+          // Non-Current Liabilities Section
+          "Total Non Current Liabilities Net Minority Interest", // Section header
+          "Long Term Debt",
+          "Long Term Capital Lease Obligation",
+          "Non Current Deferred Revenue",
+          "Non Current Deferred Taxes Liabilities",
+          "Non Current Deferred Liabilities",
+          "Other Non Current Liabilities",
+
+          // Total Liabilities
+          "Total Liabilities Net Minority Interest",
+
+          // Equity Section
+          "Total Equity Gross Minority Interest", // Section header
+          "Common Stock",
+          "Additional Paid In Capital",
+          "Retained Earnings",
+          "Gains Losses Not Affecting Retained Earnings",
+          "Stockholders Equity",
+          "Minority Interest",
+
+          // Additional Metrics
+          "Total Debt",
+          "Net Debt",
+        ]
+      : [
+          // Income Statement Order
+          "Total Revenue",
+          "Revenue Growth Rate",
+          "Reconciled Cost Of Revenue",
+          "Gross Profit",
+          "Selling General And Administration",
+          "Research And Development",
+          "Reconciled Depreciation",
+          "EBIT",
+          "Other Operating Income Expenses",
+          "Operating Income",
+          "Operating Income Growth Rate",
+          "Operating Margin",
+          "Interest Income",
+          "Interest Expense",
+          "Other Income Expense",
+          "Other Non Operating Income Expenses",
+          "Pretax Income",
+          "Tax Provision",
+          "Net Income",
+          "Basic EPS",
+          "Diluted EPS",
+        ];
+
+    // Lenders: the pre-tax margin rows belong under Pretax Income
+    if (!isBalanceSheet && lenderFormat) {
+      for (const moved of ["Operating Income Growth Rate", "Operating Margin"]) {
+        fieldOrder.splice(fieldOrder.indexOf(moved), 1);
+      }
+      fieldOrder.splice(fieldOrder.indexOf("Pretax Income") + 1, 0, "Operating Income Growth Rate", "Operating Margin");
+    }
+
     const fields = Array.from(allFields).sort((a, b) => {
-      // Additional ordering for specific fields
-      const fieldOrder = isBalanceSheet
-        ? [
-            // Current Assets Section
-            "Current Assets", // Section header
-            "Cash And Cash Equivalents",
-            "Restricted Cash",
-            "Other Short Term Investments",
-            "Cash Cash Equivalents And Short Term Investments",
-            "Receivables",
-            "Accounts Receivable",
-            "Taxes Receivable",
-            "Other Receivables",
-            "Inventory",
-            "Prepaid Expenses",
-            "Current Deferred Assets",
-            "Other Current Assets",
-
-            // Non-Current Assets Section
-            "Total Non Current Assets", // Section header
-            "Net PPE",
-            "Goodwill",
-            "Other Intangible Assets",
-            "Goodwill And Other Intangible Assets",
-            "Long Term Equity Investment",
-            "Investmentin Financial Assets",
-            "Investments And Advances",
-            "Non Current Deferred Taxes Assets",
-            "Non Current Prepaid Assets",
-            "Other Non Current Assets",
-
-            // Total Assets
-            "Total Assets",
-
-            // Current Liabilities Section
-            "Current Liabilities", // Section header
-            "Current Debt",
-            "Current Capital Lease Obligation",
-            "Accounts Payable",
-            "Current Deferred Revenue",
-            "Income Tax Payable",
-            "Other Current Liabilities",
-
-            // Non-Current Liabilities Section
-            "Total Non Current Liabilities Net Minority Interest", // Section header
-            "Long Term Debt",
-            "Long Term Capital Lease Obligation",
-            "Non Current Deferred Revenue",
-            "Non Current Deferred Taxes Liabilities",
-            "Non Current Deferred Liabilities",
-            "Other Non Current Liabilities",
-
-            // Total Liabilities
-            "Total Liabilities Net Minority Interest",
-
-            // Equity Section
-            "Total Equity Gross Minority Interest", // Section header
-            "Common Stock",
-            "Additional Paid In Capital",
-            "Retained Earnings",
-            "Gains Losses Not Affecting Retained Earnings",
-            "Stockholders Equity",
-            "Minority Interest",
-
-            // Additional Metrics
-            "Total Debt",
-            "Net Debt",
-          ]
-        : [
-            // Income Statement Order
-            "Total Revenue",
-            "Revenue Growth Rate",
-            "Reconciled Cost Of Revenue",
-            "Gross Profit",
-            "Selling General And Administration",
-            "Research And Development",
-            "Reconciled Depreciation",
-            "EBIT",
-            "Other Operating Income Expenses",
-            "Operating Income",
-            "Operating Income Growth Rate",
-            "Operating Margin",
-            "Interest Income",
-            "Interest Expense",
-            "Other Income Expense",
-            "Other Non Operating Income Expenses",
-            "Pretax Income",
-            "Tax Provision",
-            "Net Income",
-            "Basic EPS",
-            "Diluted EPS",
-          ];
-
       const aIndex = fieldOrder.indexOf(a);
       const bIndex = fieldOrder.indexOf(b);
 
@@ -857,7 +875,10 @@ const FundamentalDataPopoutPage: React.FC<FundamentalDataPopoutPageProps> = ({
                         >
                           <div className="flex items-center">
                             {formatFieldName(field)}
-                            <CustomTooltip content={FUNDAMENTAL_DEFINITIONS[field] || ""} placement="right" />
+                            <CustomTooltip
+                              content={(lenderFormat && LENDER_FORMAT_DEFINITIONS[field]) || FUNDAMENTAL_DEFINITIONS[field] || ""}
+                              placement="right"
+                            />
                           </div>
                         </td>
 

@@ -114,7 +114,13 @@ interface MonteCarloPopoutPageProps {
   searchedSymbol: string;
   stockInfo: StockInfoField[];
   terminalOverrides: TerminalOverrides;
+  /** Optional, for other valuation models (FCFE). Defaults keep the FCFF behaviour. */
+  apiPath?: string;
+  fetchedVariableIds?: string[];
+  extraPayload?: Record<string, unknown>;
 }
+
+const DEFAULT_FETCHED_VARIABLE_IDS = ["initialWacc", "riskFreeRate", "roicTerminalYear"];
 
 // Helper function to convert from our internal params to the specific type expected by DistributionPreviewChart
 const convertToDistributionParams = (type: DistributionType, params: LocalDistributionParams): DistributionParams => {
@@ -473,6 +479,9 @@ const MonteCarloPopoutPage: React.FC<MonteCarloPopoutPageProps> = ({
   searchedSymbol,
   stockInfo,
   terminalOverrides,
+  apiPath = "/api/monte-carlo",
+  fetchedVariableIds = DEFAULT_FETCHED_VARIABLE_IDS,
+  extraPayload,
 }) => {
   const popoutRef = useRef<HTMLDivElement>(null);
   const { isDark } = useTheme();
@@ -520,7 +529,7 @@ const MonteCarloPopoutPage: React.FC<MonteCarloPopoutPageProps> = ({
     // Process fetchedInputs (system inputs)
     fetchedInputs.forEach((input) => {
       const value = typeof input.value === "string" ? parseFloat(input.value) : (input.value as number);
-      if (["initialWacc", "riskFreeRate", "roicTerminalYear"].includes(input.id)) {
+      if (fetchedVariableIds.includes(input.id)) {
         vars[input.id] = {
           id: input.id,
           label: input.label,
@@ -625,10 +634,11 @@ const MonteCarloPopoutPage: React.FC<MonteCarloPopoutPageProps> = ({
         baseInputs: baseInputsMap,
         fetchedInputs: fetchedInputsMap,
         terminalOverrides,
+        ...extraPayload,
       };
 
       // Call the API
-      const response = await axios.post("/api/monte-carlo", simulationData);
+      const response = await axios.post(apiPath, simulationData);
       setResults(response.data);
     } catch (err) {
       console.error("Error running Monte Carlo simulation:", err);
