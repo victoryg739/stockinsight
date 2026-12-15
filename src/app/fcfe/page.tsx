@@ -16,6 +16,7 @@ import StockInfo from "../components/StockInfo";
 import ImpliedValue from "../components/ImpliedValue";
 import SaveValuationButton from "../components/SaveValuationButton";
 import CustomTooltip from "../components/CustomTooltip";
+import CopyLlmPromptButton from "../components/CopyLlmPromptButton";
 import FundamentalDataPopoutPage from "../components/PopoutPage/FundamentalDataPopoutPage";
 import MonteCarloPopoutPage from "../components/PopoutPage/MonteCarloPopoutPage";
 import SensitivityAnalysisPopoutPage from "../components/PopoutPage/SensitivityAnalysisPopoutPage";
@@ -58,6 +59,7 @@ import {
   ValueMap,
 } from "../utils/fcfeModel";
 import { calcAutoSalesToCap, calcMarketDebtRatio, FcfeWarning } from "../utils/fcfeCalculations";
+import { buildFcfeValuationPrompt } from "../utils/fcfeLlmPrompt";
 import { encodeParams } from "../utils/helper";
 import { saveFcfeState, loadFcfeState } from "../hooks/useFcfeStateStorage";
 
@@ -571,7 +573,7 @@ function FCFEPageContent() {
   else
     body = (
       <div data-testid="fcfe-page">
-        <div className="mx-5 px-5 py-10 bg-white dark:bg-gray-800 rounded-2xl drop-shadow-md border dark:border-gray-700">
+        <div className="mt-10 mx-5 px-5 py-10 bg-white dark:bg-gray-800 rounded-2xl drop-shadow-md border dark:border-gray-700">
           <StockInfo stockInfo={stockInfo} setStockInfo={setStockInfo} searchedSymbol={searchedSymbol} />
         </div>
 
@@ -614,6 +616,21 @@ function FCFEPageContent() {
         {header("Inputs")}
         {card(
           <>
+            <div className="flex justify-center mb-10">
+              <CopyLlmPromptButton
+                buildPrompt={() =>
+                  buildFcfeValuationPrompt({
+                    symbol: searchedSymbol,
+                    stockInfo,
+                    inputs: inputMap,
+                    fetched: fetchedMap,
+                    options,
+                    countryOptions,
+                    industryOptions,
+                  })
+                }
+              />
+            </div>
             <div className="flex flex-col gap-y-10">
               <div className="grid lg:grid-cols-3 grid-cols-2 place-items-center gap-y-10">
                 <Dropdown options={countries} value={countryOptions} onChange={(v: string) => setCountryOptions(v)} defaultOption="United States" label="Country" />
@@ -791,10 +808,6 @@ function FCFEPageContent() {
   return (
     <div>
       <Navbar />
-      <div className="text-center mt-6 text-sm text-gray-600 dark:text-gray-300">
-        <span className="font-semibold">FCFE valuation</span> · value of equity = PV of free cash flow to equity + cash, with
-        the FCFF page&apos;s inputs
-      </div>
       <SearchTicker symbol={symbol} setSymbol={setSymbol} setSymbolBtn={setSymbolBtn} incomeStatementIsFetching={isLoading} />
       {body}
     </div>

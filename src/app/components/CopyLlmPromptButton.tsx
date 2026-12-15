@@ -8,8 +8,13 @@ import { buildValuationPrompt, type ValuationPromptParams } from "../utils/llmPr
  * Copies an LLM-ready prompt to the clipboard asking for suggested values for
  * the 7 driver inputs (growth, margins, sales-to-capital). The user pastes it
  * into the LLM of their choice.
+ *
+ * The FCFF page passes the prompt params; other models (FCFE) pass `buildPrompt`
+ * instead, which returns their own prompt text.
  */
-const CopyLlmPromptButton: React.FC<ValuationPromptParams> = (props) => {
+type CopyLlmPromptButtonProps = ValuationPromptParams | { buildPrompt: () => string };
+
+const CopyLlmPromptButton: React.FC<CopyLlmPromptButtonProps> = (props) => {
   const [copied, setCopied] = useState(false);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -20,7 +25,7 @@ const CopyLlmPromptButton: React.FC<ValuationPromptParams> = (props) => {
   }, []);
 
   const handleCopy = async () => {
-    const prompt = buildValuationPrompt(props);
+    const prompt = "buildPrompt" in props ? props.buildPrompt() : buildValuationPrompt(props);
     try {
       await navigator.clipboard.writeText(prompt);
     } catch {

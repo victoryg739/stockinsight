@@ -113,6 +113,35 @@ test.describe('FCFE page', () => {
         await expect(page.getByTestId('implied-share-price')).toHaveText('$36.18');
     });
 
+    test('header: no subtitle, a gap under the search box, and FCFF / FCFE in the navbar', async ({ page }) => {
+        await openSimp(page);
+        await expect(page.getByText('value of equity = PV of free cash flow to equity')).toHaveCount(0);
+        const nav = page.locator('nav');
+        await expect(nav.getByRole('link', { name: 'FCFF', exact: true })).toHaveAttribute('href', '/fcff');
+        await expect(nav.getByRole('link', { name: 'FCFE', exact: true })).toHaveAttribute('href', '/fcfe');
+        await expect(nav.getByRole('link', { name: 'FCFE', exact: true })).toHaveAttribute('aria-current', 'page');
+        // the stock info card sits clear of the search box, as on the FCFF page
+        const searchBox = await page.getByPlaceholder(/search/i).first().boundingBox();
+        const card = await page.getByTestId('fcfe-page').locator('> div').first().boundingBox();
+        expect(searchBox && card && card.y - (searchBox.y + searchBox.height)).toBeGreaterThanOrEqual(24);
+    });
+
+    test('Copy AI Prompt copies an FCFE prompt built from this page', async ({ page, context }) => {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+        await openSimp(page);
+        await page.getByRole('button', { name: 'Copy AI Prompt' }).click();
+        await expect(page.getByRole('button', { name: 'Prompt Copied!' })).toBeVisible();
+        const text = await page.evaluate(() => navigator.clipboard.readText());
+        expect(text).toContain('FCFE (free cash flow to equity)');
+        expect(text).toContain('Simple Co (ticker: SIMP)');
+        expect(text).toContain('Net margin (net income ÷ revenue): 11.63%'); // the page's base net margin
+        expect(text).toContain('Sales-to-capital ratio (base year): 1.43');
+        expect(text).toContain('Beta used: 0.97');
+        expect(text).toContain('Cost of equity, years 1-5: 9.34%');
+        expect(text).toContain('"netMarginYr10"');
+        expect(text).not.toContain('Operating Margin');
+    });
+
     test('your assumptions value the company like the longhand calculation, with the FCFF fades', async ({ page }) => {
         await openSimp(page);
         await enterStory(page);

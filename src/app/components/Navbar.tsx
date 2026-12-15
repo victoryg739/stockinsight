@@ -115,7 +115,7 @@ const Navbar = () => {
                 aria-current={isActive("/fcff") ? "page" : undefined}
               >
                 <IoIosCalculator className="flex-shrink-0" />
-                <span>Valuation</span>
+                <span>FCFF</span>
               </a>
             </li>
             <li className="w-full">
@@ -129,7 +129,7 @@ const Navbar = () => {
                 aria-current={isActive("/fcfe") ? "page" : undefined}
               >
                 <IoIosCalculator className="flex-shrink-0" />
-                <span className="whitespace-nowrap">FCFE Valuation</span>
+                <span>FCFE</span>
               </a>
             </li>
             <li className="w-full">
