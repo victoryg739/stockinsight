@@ -441,6 +441,81 @@ test.describe('saved FCFE valuations', () => {
         await expect(page).toHaveURL(/\/fcfe\?editId=77/);
     });
 
+    // A real save holds every FCFE input, including the ones that only matter when an override is on
+    const FULL_SAVE = {
+        ...SAVED,
+        inputs: [
+            ...SAVED.inputs,
+            { id: 'revGrowthPerpetuity', label: 'Rev Growth Perpetuity', question: '', value: 0, unit: '%' },
+            { id: 'terminalCostOfEquity', label: 'Terminal Cost of Equity', question: '', value: 0, unit: '%' },
+            { id: 'terminalRoe', label: 'ROE at Terminal Year', question: '', value: 12, unit: '%' },
+            { id: 'terminalRfr', label: 'Terminal Risk-Free Rate', question: '', value: 0, unit: '%' },
+            { id: 'ownBeta', label: 'Your Beta', question: '', value: 1, unit: '' },
+        ],
+    };
+
+    test('detail page is laid out like the FCFE page, with no FCFF sections', async ({ page }) => {
+        await page.route('**/api/valuation/77', (r) =>
+            json(r, { ...FULL_SAVE, override_flags: { ...SAVED.override_flags, fcfeOptions: { bankMode: false, overrideTerminalRoe: true } } }));
+        await page.goto('/myValuations/77');
+        await expect(page.getByTestId('fcfe-saved-valuation')).toBeVisible();
+        for (const heading of ['Inputs', 'Assumptions', 'Cost of Equity', 'Valuation']) {
+            await expect(page.getByText(heading, { exact: true }).first()).toBeVisible();
+        }
+        for (const fcffOnly of ['Return on Invested Capital', 'Present Value of Free Cash Flow', 'Initial WACC']) {
+            await expect(page.getByText(fcffOnly, { exact: true })).toHaveCount(0);
+        }
+        await expect(page.getByText('Present Value of Free Cash Flow to Equity')).toBeVisible();
+
+        // company and the nine FCFE inputs; the override-only fields are not inputs
+        await expect(page.getByTestId('fcfe-saved-country')).toContainText('United States');
+        await expect(page.getByTestId('fcfe-saved-industry')).toContainText('Software (System & Application)');
+        const inputs = page.getByTestId('fcfe-saved-inputs');
+        for (const label of ['Rev Growth Yr 1', 'Net Margin In Yr 10', 'Sales to Capital Yr 1', 'Reinvestment Funded by Debt']) {
+            await expect(inputs.getByText(label, { exact: true })).toBeVisible();
+        }
+        for (const label of ['Rev Growth Perpetuity', 'Terminal Cost of Equity', 'ROE at Terminal Year', 'Terminal Risk-Free Rate', 'Your Beta']) {
+            await expect(inputs.getByText(label, { exact: true })).toHaveCount(0);
+        }
+        await expect(inputs.locator('#netMarginYr10')).toHaveValue('14');
+        await expect(inputs.locator('#netMarginYr10')).toHaveAttribute('readonly', '');
+
+        // assumptions: the one override that was on shows its value, the rest the defaults
+        await expect(page.getByTestId('fcfe-saved-override-terminalRoe')).toContainText('Override: Yes');
+        await expect(page.getByTestId('fcfe-saved-override-terminalRoe-value')).toHaveText('12%');
+        await expect(page.getByTestId('fcfe-saved-override-terminalCostOfEquity')).toContainText('Override: No');
+        await expect(page.getByTestId('fcfe-saved-override-terminalCostOfEquity-value')).toHaveText('9.1%'); // 4.5 + 4.6
+        await expect(page.getByTestId('fcfe-saved-override-revGrowthPerpetuity-value')).toHaveText('4.5%');
+        await expect(page.getByTestId('fcfe-saved-override-terminalRfr-value')).toHaveText('4.5%');
+
+        // cost of equity from the saved numbers: debt 9,000 / market cap 20,000, beta 0.9 x (1 + 0.75 x 0.45)
+        await expect(page.getByTestId('fcfe-saved-beta')).toContainText('1.2');
+        await expect(page.getByTestId('fcfe-saved-ke')).toContainText('10.52%');
+        await expect(page.getByTestId('fcfe-saved-ke-terminal')).toContainText('9.1%');
+        await expect(page.getByText('Your Analysis')).toBeVisible();
+    });
+
+    test('detail page of a bank (bank mode) says so and relabels sales to capital', async ({ page }) => {
+        await page.route('**/api/valuation/77', (r) =>
+            json(r, { ...FULL_SAVE, override_flags: { ...SAVED.override_flags, fcfeOptions: { bankMode: true } } }));
+        await page.goto('/myValuations/77');
+        await expect(page.getByTestId('fcfe-saved-bank-mode')).toContainText('On');
+        await expect(page.getByTestId('fcfe-saved-inputs').getByText('Revenue to Equity Yr 1', { exact: true })).toBeVisible();
+        await expect(page.getByTestId('fcfe-saved-inputs').getByText('Sales to Capital Yr 1', { exact: true })).toHaveCount(0);
+        await expect(page.getByTestId('fcfe-saved-inputs').locator('#debtRatio')).toHaveValue('0');
+        await expect(page.getByText('Industry Levered Beta')).toBeVisible();
+    });
+
+    test('detail page of a valuation saved by the earlier FCFE page shows only what was stored', async ({ page }) => {
+        await page.route('**/api/valuation/77', (r) =>
+            json(r, { ...SAVED, inputs: [{ id: 'highGrowthYears', label: 'High Growth Period', question: '', value: 10, unit: 'Yrs' }], override_flags: { modelType: 'fcfe', savedCountryOptions: 'United States' } }));
+        await page.goto('/myValuations/77');
+        await expect(page.getByTestId('fcfe-saved-valuation')).toBeVisible();
+        await expect(page.getByTestId('fcfe-saved-inputs').getByText('High Growth Period')).toBeVisible();
+        await expect(page.getByTestId('fcfe-saved-assumptions')).toHaveCount(0);
+        await expect(page.getByTestId('fcfe-saved-cost-of-equity')).toHaveCount(0);
+    });
+
     test('edit mode restores the saved inputs and does not refill them', async ({ page }) => {
         await page.goto('/fcfe?editId=77');
         await expect(page.getByTestId('fcfe-page')).toBeVisible();
